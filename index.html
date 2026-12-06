@@ -6,6 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#172D45">
   <title>Higienizarte</title>
+  <link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0d6efd">
+  
   <style>
     :root{--navy:#172D45;--navy2:#223E59;--green:#16865B;--bg:#F3F6F9;--card:#fff;--text:#1E293B;--muted:#64748B;--line:#E2E8F0;--shadow:0 8px 28px rgba(15,35,55,.08)}
     *{box-sizing:border-box} body{margin:0;background:var(--bg);font-family:Arial,Helvetica,sans-serif;color:var(--text);font-size:16px}
@@ -1655,5 +1658,13 @@
   function escapeAttr(v){return escapeHtml(v)}
   window.addEventListener('load',refreshApp);
 </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js');
+    });
+  }
+  </script>
+  
 </body>
 </html>
