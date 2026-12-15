@@ -233,6 +233,7 @@
  <button class="tabbtn" id="finTabRec" onclick="switchFinanceTab('receber')">Contas a receber</button>
  <button class="tabbtn" id="finTabPag" onclick="switchFinanceTab('pagar')">Contas a pagar</button>
  <button class="tabbtn" id="finTabRes" onclick="switchFinanceTab('resumo')">Por categoria</button>
+ <button class="tabbtn" id="finTabRel" onclick="switchFinanceTab('relatorio')">Relatório mensal</button>
  </div>
 
  <div id="finSubMovimentos">
@@ -283,6 +284,41 @@
  </div>
 
  <div id="finSubResumo" class="hidden">
+  <div id="finSubRelatorio" class="hidden">
+   <div class="panel" style="margin-top:8px">
+     <div class="panelhead">
+       <div>
+         <strong>Relatório Mensal de Caixa</strong>
+         <div class="hint">Detalhamento de entradas, saídas, datas, categorias e valores.</div>
+       </div>
+       <button type="button" class="secondary" onclick="printMonthlyReport()">🖨️ Imprimir / PDF</button>
+     </div>
+
+     <div class="searchbar">
+       <div class="field" style="min-width:170px">
+         <label>Mês de referência</label>
+         <input type="month" id="relMonthInput" onchange="renderMonthlyReport()">
+       </div>
+       <div class="field" style="min-width:160px">
+         <label>Tipo de movimentação</label>
+         <select id="relTypeFilter" onchange="renderMonthlyReport()">
+           <option value="">Entradas e saídas</option>
+           <option value="Entrada">Somente entradas</option>
+           <option value="Saida">Somente saídas</option>
+         </select>
+       </div>
+       <div class="field" style="min-width:160px">
+         <label>Status</label>
+         <select id="relStatusFilter" onchange="renderMonthlyReport()">
+           <option value="Pago">Somente efetivados</option>
+           <option value="">Todos (inclui pendentes)</option>
+         </select>
+       </div>
+     </div>
+
+     <div id="monthlyReportContent"></div>
+   </div>
+ </div>
  <div class="panel" style="margin-top:8px">
  <div class="panelhead"><div><strong>Consolidado por categoria (efetivado)</strong><div class="hint">Totais acumulados por categoria financeira.</div></div></div>
  <div id="finCategorySummary" class="record-list"></div>
@@ -1365,16 +1401,38 @@
  });
  }
  function switchFinanceTab(tab){
- currentFinanceTab=tab;
- ['movimentos','receber','pagar','resumo'].forEach(t=>{
- const btnId=t==='movimentos'?'finTabMov':t==='receber'?'finTabRec':t==='pagar'?'finTabPag':'finTabRes';
- const subId=t==='movimentos'?'finSubMovimentos':t==='receber'?'finSubReceber':t==='pagar'?'finSubPagar':'finSubResumo';
- document.getElementById(btnId).classList.toggle('active',t===tab);
- document.getElementById(subId).classList.toggle('hidden',t!==tab);
- });
- const addBtn=document.getElementById('financeAddBtn');
- if(tab==='resumo'){addBtn.classList.add('hidden');renderFinanceCategorySummary()}
- else{addBtn.classList.remove('hidden');addBtn.textContent=tab==='movimentos'?'+ Lançamento':tab==='receber'?'+ A receber':'+ A pagar';if(tab==='movimentos')renderFinanceMovements();else if(tab==='receber')renderReceivables();else if(tab==='pagar')renderPayables()}
+   currentFinanceTab=tab;
+   ['movimentos','receber','pagar','resumo','relatorio'].forEach(t=>{
+     const btnId = t==='movimentos'?'finTabMov'
+                 : t==='receber'?'finTabRec'
+                 : t==='pagar'?'finTabPag'
+                 : t==='resumo'?'finTabRes'
+                 : 'finTabRel';
+     const subId = t==='movimentos'?'finSubMovimentos'
+                 : t==='receber'?'finSubReceber'
+                 : t==='pagar'?'finSubPagar'
+                 : t==='resumo'?'finSubResumo'
+                 : 'finSubRelatorio';
+     document.getElementById(btnId).classList.toggle('active',t===tab);
+     document.getElementById(subId).classList.toggle('hidden',t!==tab);
+   });
+
+   const addBtn=document.getElementById('financeAddBtn');
+   if(tab==='resumo' || tab==='relatorio'){
+     addBtn.classList.add('hidden');
+     if(tab==='resumo') renderFinanceCategorySummary();
+     if(tab==='relatorio'){
+       const mInput = document.getElementById('relMonthInput');
+       if(!mInput.value) mInput.value = localDateValue(new Date()).slice(0, 7);
+       renderMonthlyReport();
+     }
+   } else {
+     addBtn.classList.remove('hidden');
+     addBtn.textContent=tab==='movimentos'?'+ Lançamento':tab==='receber'?'+ A receber':'+ A pagar';
+     if(tab==='movimentos')renderFinanceMovements();
+     else if(tab==='receber')renderReceivables();
+     else if(tab==='pagar')renderPayables();
+   }
  }
  function openCurrentFinanceForm(){if(currentFinanceTab==='receber')newReceivable();else if(currentFinanceTab==='pagar')newPayable();else newFinanceMovement()}
  function updateFinanceMetrics(){
@@ -1560,7 +1618,155 @@
  if(!list.length){box.innerHTML='<div class="empty"><div class="big">📊</div><strong>Sem movimentações efetivadas</strong><p>Os totais por categoria aparecerão conforme os lançamentos forem efetivados.</p></div>';return}
  box.innerHTML=list.map(item=>{const isIn=item.tipo==='Entrada';return `<div class="record"><div class="logo">${isIn?'📈':'📉'}</div><div class="record-main"><strong>${escapeHtml(item.categoria)}</strong><small>${isIn?'Entrada':'Saída'} · ${item.count} lançamento(s)</small></div><div class="money ${isIn?'fin-positive':'fin-negative'}">${money(item.total)}</div></div>`}).join('');
  }
+function renderMonthlyReport(){
+   const monthVal = document.getElementById('relMonthInput')?.value || localDateValue(new Date()).slice(0, 7);
+   const typeFilter = document.getElementById('relTypeFilter')?.value || '';
+   const statusFilter = document.getElementById('relStatusFilter')?.value || '';
 
+   const movs = (financeData.movements || [])
+     .filter(m => {
+       const d = String(m.Data || '').slice(0, 10);
+       if(!d.startsWith(monthVal)) return false;
+       if(typeFilter && m.Tipo !== typeFilter) return false;
+       if(statusFilter && String(m.Status) !== statusFilter) return false;
+       return true;
+     })
+     .sort((a, b) => String(a.Data || '').localeCompare(String(b.Data || '')));
+
+   const box = document.getElementById('monthlyReportContent');
+   if(!movs.length){
+     box.innerHTML = '<div class="empty"><div class="big">📅</div><strong>Nenhuma movimentação neste mês</strong><p>Selecione outro mês ou ajuste os filtros acima.</p></div>';
+     return;
+   }
+
+   let totalEntradas = 0;
+   let totalSaidas = 0;
+   const resumoCategorias = {};
+
+   movs.forEach(m => {
+     const val = Number(m.Valor || 0);
+     const isIn = m.Tipo === 'Entrada';
+     if(isIn) totalEntradas += val;
+     else totalSaidas += val;
+
+     const catKey = `${m.Tipo}|${m.Categoria || 'Geral'}`;
+     if(!resumoCategorias[catKey]){
+       resumoCategorias[catKey] = { tipo: m.Tipo, categoria: m.Categoria || 'Geral', total: 0, qtd: 0 };
+     }
+     resumoCategorias[catKey].total += val;
+     resumoCategorias[catKey].qtd++;
+   });
+
+   const saldoMes = totalEntradas - totalSaidas;
+   const [ano, mes] = monthVal.split('-');
+   const tituloMes = `${mes}/${ano}`;
+
+   const categoriasHtml = Object.values(resumoCategorias)
+     .sort((a, b) => b.total - a.total)
+     .map(c => {
+       const isIn = c.tipo === 'Entrada';
+       return `
+         <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px">
+           <div>
+             <span class="pill" style="${isIn ? '' : 'background:#FDECEC;color:#B42318'}">${isIn ? 'Entrada' : 'Saída'}</span>
+             <strong style="margin-left:6px">${escapeHtml(c.categoria)}</strong>
+             <small style="color:var(--muted)">(${c.qtd}x)</small>
+           </div>
+           <strong class="${isIn ? 'fin-positive' : 'fin-negative'}">${isIn ? '+' : '-'} ${money(c.total)}</strong>
+         </div>`;
+     }).join('');
+
+   const linhasTabela = movs.map(m => {
+     const isIn = m.Tipo === 'Entrada';
+     const isPending = String(m.Status) === 'Pendente';
+     return `
+       <tr style="border-bottom:1px solid var(--line)">
+         <td style="padding:9px 6px;white-space:nowrap">${escapeHtml(formatDateBr(m.Data))}</td>
+         <td style="padding:9px 6px">
+           <span class="pill" style="${isIn ? '' : 'background:#FDECEC;color:#B42318'}">${isIn ? 'Entrada' : 'Saída'}</span>
+           ${isPending ? '<span class="pill fin-warn">Pendente</span>' : ''}
+         </td>
+         <td style="padding:9px 6px">${escapeHtml(m.Categoria || 'Geral')}</td>
+         <td style="padding:9px 6px">
+           <strong>${escapeHtml(m.Descricao)}</strong>
+           ${m.Forma_Pagamento ? `<br><small style="color:var(--muted)">${escapeHtml(m.Forma_Pagamento)}</small>` : ''}
+         </td>
+         <td style="padding:9px 6px;text-align:right;white-space:nowrap;font-weight:800" class="${isIn ? 'fin-positive' : 'fin-negative'}">
+           ${isIn ? '+' : '-'} ${money(m.Valor)}
+         </td>
+       </tr>`;
+   }).join('');
+
+   box.innerHTML = `
+     <div style="background:#F8FAFC;border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:14px">
+       <div style="font-weight:800;color:var(--navy);margin-bottom:8px">Resumo de ${tituloMes}</div>
+       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center">
+         <div style="background:#fff;padding:10px;border-radius:10px;border:1px solid var(--line)">
+           <small style="color:var(--muted);display:block">Entradas</small>
+           <strong class="fin-positive" style="font-size:15px">${money(totalEntradas)}</strong>
+         </div>
+         <div style="background:#fff;padding:10px;border-radius:10px;border:1px solid var(--line)">
+           <small style="color:var(--muted);display:block">Saídas</small>
+           <strong class="fin-negative" style="font-size:15px">${money(totalSaidas)}</strong>
+         </div>
+         <div style="background:#fff;padding:10px;border-radius:10px;border:1px solid var(--line)">
+           <small style="color:var(--muted);display:block">Resultado</small>
+           <strong class="${saldoMes >= 0 ? 'fin-positive' : 'fin-negative'}" style="font-size:15px">${money(saldoMes)}</strong>
+         </div>
+       </div>
+     </div>
+
+     <div style="margin-bottom:16px">
+       <div style="font-weight:800;font-size:13.5px;color:var(--navy);margin-bottom:6px">Totais por tipo / categoria</div>
+       <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden">${categoriasHtml}</div>
+     </div>
+
+     <div style="font-weight:800;font-size:13.5px;color:var(--navy);margin-bottom:6px">Lançamentos detalhados (${movs.length})</div>
+     <div style="overflow-x:auto;border:1px solid var(--line);border-radius:12px">
+       <table style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:left">
+         <thead>
+           <tr style="background:#EDF2F7;color:var(--navy)">
+             <th style="padding:9px 6px">Data</th>
+             <th style="padding:9px 6px">Tipo</th>
+             <th style="padding:9px 6px">Categoria</th>
+             <th style="padding:9px 6px">Descrição</th>
+             <th style="padding:9px 6px;text-align:right">Valor</th>
+           </tr>
+         </thead>
+         <tbody>${linhasTabela}</tbody>
+       </table>
+     </div>
+   `;
+ }
+
+ function printMonthlyReport(){
+   const content = document.getElementById('monthlyReportContent')?.innerHTML || '';
+   const monthVal = document.getElementById('relMonthInput')?.value || '';
+   if(!content || content.includes('empty')){
+     toast('Não há dados para imprimir neste mês.');
+     return;
+   }
+   const [ano, mes] = monthVal.split('-');
+   const win = window.open('', '_blank');
+   win.document.write(`
+     <html><head><title>Relatório Mensal - ${mes}/${ano}</title>
+     <style>
+       body{font-family:Arial,sans-serif;color:#1E293B;padding:20px;font-size:12px}
+       h2{color:#172D45;margin:0 0 4px}
+       table{width:100%;border-collapse:collapse;margin-top:8px}
+       th,td{border-bottom:1px solid #CBD5E1;padding:7px 6px;text-align:left}
+       th{background:#172D45;color:#fff}
+       .fin-positive{color:#16865B} .fin-negative{color:#B42318}
+       .pill{font-weight:bold;font-size:11px}
+     </style></head><body>
+     <h2>Higienizarte — Relatório Mensal de Caixa (${mes}/${ano})</h2>
+     <p style="color:#64748B;margin-top:0">Emitido em ${new Date().toLocaleDateString('pt-BR')}</p>
+     ${content}
+     <script>window.onload=function(){window.print();}<\/script>
+     </body></html>
+   `);
+   win.document.close();
+ }
  function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function escapeAttr(v){return escapeHtml(v)}
  window.addEventListener('load',refreshApp);
