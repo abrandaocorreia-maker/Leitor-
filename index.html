@@ -102,6 +102,7 @@
  <button class="action" onclick="showClients()"><span>👥</span>Clientes</button>
  <button class="action" onclick="showQuotes()"><span>📄</span>Orçamentos</button>
  <button class="action" onclick="showFinance()"><span>💰</span>Financeiro</button>
+ <button class="action" onclick="showInventory()"><span>🧰</span>Estoque e Checklist</button>
  </div>
  <p class="hint" id="dashboardCashHint" style="margin-top:16px">Saldo em caixa atual: <strong id="mCashBalance">R$ 0,00</strong></p>
  </div>
@@ -379,6 +380,102 @@
  </form>
  </div>
  </section>
+  <!-- MÓDULO ESTOQUE, FERRAMENTAS E CHECKLIST -->
+ <section id="inventoryView" class="hidden">
+   <div class="panelhead">
+     <div><h2>Estoque &amp; Checklist</h2><div class="hint">Produtos, ferramentas e conferência para serviços.</div></div>
+     <button class="primary" id="inventoryAddBtn" onclick="openCurrentInventoryForm()">+ Novo</button>
+   </div>
+
+   <div class="tabbar">
+     <button class="tabbtn active" id="invTabProd" onclick="switchInventoryTab('produtos')">Produtos</button>
+     <button class="tabbtn" id="invTabFerr" onclick="switchInventoryTab('ferramentas')">Ferramentas</button>
+     <button class="tabbtn" id="invTabChk" onclick="switchInventoryTab('checklist')">Checklist</button>
+   </div>
+
+   <div id="invSubProdutos">
+     <div class="searchbar">
+       <input id="invProdSearch" placeholder="Buscar produto ou categoria..." oninput="renderStockProducts()">
+     </div>
+     <div id="invProductsList" class="record-list"></div>
+   </div>
+
+   <div id="invSubFerramentas" class="hidden">
+     <div class="searchbar">
+       <input id="invToolSearch" placeholder="Buscar ferramenta ou patrimônio..." oninput="renderTools()">
+     </div>
+     <div id="invToolsList" class="record-list"></div>
+   </div>
+
+   <div id="invSubChecklist" class="hidden">
+     <div class="panel" style="margin-top:8px">
+       <div class="formgrid">
+         <div class="field full">
+           <label>Selecione o serviço para conferir</label>
+           <select id="chkSelect" onchange="renderActiveChecklist()"></select>
+         </div>
+       </div>
+       <div id="chkActionsBar" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+         <button type="button" class="secondary" onclick="resetActiveChecklist()">Desmarcar todos</button>
+         <button type="button" class="secondary" onclick="editActiveChecklist()">Editar modelo</button>
+         <button type="button" class="danger" onclick="removeActiveChecklist()">Excluir modelo</button>
+       </div>
+       <div id="chkItemsContainer" style="margin-top:14px"></div>
+     </div>
+   </div>
+ </section>
+
+ <section id="stockProductFormView" class="hidden">
+   <div class="panel">
+     <div class="panelhead"><h2 id="prodFormTitle">Novo produto</h2><button class="secondary" onclick="showInventory()">Voltar</button></div>
+     <form id="stockProductForm" onsubmit="saveStockProductForm(event)">
+       <input type="hidden" id="ID_Produto">
+       <div class="formgrid">
+         <div class="field full"><label>Nome do produto *</label><input id="Prod_Nome" required placeholder="Ex.: Plflotador, Alvejante, Impermeabilizante"></div>
+         <div class="field"><label>Categoria</label><select id="Prod_Categoria"><option>Produtos químicos</option><option>Consumíveis</option><option>Acessórios</option><option>Outros</option></select></div>
+         <div class="field"><label>Unidade</label><select id="Prod_Unidade"><option>Litro(s)</option><option>Galão</option><option>Unidade(s)</option><option>Pacote</option><option>Kg</option><option>mL</option></select></div>
+         <div class="field"><label>Quantidade atual *</label><input id="Prod_Quantidade" type="number" min="0" step="0.1" required value="0"></div>
+         <div class="field"><label>Estoque mínimo (alerta)</label><input id="Prod_Minimo" type="number" min="0" step="0.1" value="1"></div>
+         <div class="field full"><label>Observações</label><textarea id="Prod_Observacoes" placeholder="Marca, diluição, fornecedor..."></textarea></div>
+       </div>
+       <div class="formactions"><button type="button" class="secondary" onclick="showInventory()">Cancelar</button><button type="submit" class="primary" id="saveProdBtn">Salvar produto</button></div>
+     </form>
+   </div>
+ </section>
+
+ <section id="toolFormView" class="hidden">
+   <div class="panel">
+     <div class="panelhead"><h2 id="toolFormTitle">Nova ferramenta / equipamento</h2><button class="secondary" onclick="showInventory()">Voltar</button></div>
+     <form id="toolForm" onsubmit="saveToolForm(event)">
+       <input type="hidden" id="ID_Ferramenta">
+       <div class="formgrid">
+         <div class="field full"><label>Nome do equipamento / ferramenta *</label><input id="Tool_Nome" required placeholder="Ex.: Extratora IPC, Roçadeira Stihl"></div>
+         <div class="field"><label>Código / Patrimônio</label><input id="Tool_Patrimonio" placeholder="Opcional"></div>
+         <div class="field"><label>Status</label><select id="Tool_Status"><option>Disponível</option><option>Em uso</option><option>Em manutenção</option></select></div>
+         <div class="field full"><label>Observações</label><textarea id="Tool_Observacoes" placeholder="Voltagem, último ajuste, avarias..."></textarea></div>
+       </div>
+       <div class="formactions"><button type="button" class="secondary" onclick="showInventory()">Cancelar</button><button type="submit" class="primary" id="saveToolBtn">Salvar equipamento</button></div>
+     </form>
+   </div>
+ </section>
+
+ <section id="checklistFormView" class="hidden">
+   <div class="panel">
+     <div class="panelhead"><h2 id="chkFormTitle">Novo checklist de serviço</h2><button class="secondary" onclick="showInventory()">Voltar</button></div>
+     <form id="checklistForm" onsubmit="saveChecklistForm(event)">
+       <input type="hidden" id="ID_Checklist">
+       <div class="formgrid">
+         <div class="field full"><label>Nome do serviço *</label><input id="Chk_Nome" required placeholder="Ex.: Higienização de Estofados"></div>
+         <div class="field full">
+           <label>Itens necessários (um por linha) *</label>
+           <textarea id="Chk_Itens" rows="10" required placeholder="Extratora&#10;Escova macia&#10;Microfibras&#10;Extensão elétrica"></textarea>
+           <div class="hint">Escreva um equipamento ou produto por linha.</div>
+         </div>
+       </div>
+       <div class="formactions"><button type="button" class="secondary" onclick="showInventory()">Cancelar</button><button type="submit" class="primary" id="saveChkBtn">Salvar checklist</button></div>
+     </form>
+   </div>
+ </section>
  </main>
 
  <nav class="bottomnav">
@@ -386,6 +483,7 @@
  <button class="navbtn" onclick="showClients()"><b>♙</b>Clientes</button>
  <button class="navbtn" onclick="showQuotes()"><b>▤</b>Orçamentos</button>
  <button class="navbtn" onclick="showFinance()"><b>$</b>Caixa</button>
+ <button class="navbtn" onclick="showInventory()"><b>🧰</b>Estoque</button>
  </nav>
 </div>
 
@@ -813,7 +911,12 @@
 
  let clientRecords = [];
  function hideViews(){
- ['dashboardView','companyFormView','clientsView','clientFormView','quotesView','quoteFormView','financeView','financeMovementFormView','receivableFormView','payableFormView'].forEach(id=>document.getElementById(id).classList.add('hidden'))
+   [
+     'dashboardView','companyFormView','clientsView','clientFormView',
+     'quotesView','quoteFormView','financeView','financeMovementFormView',
+     'receivableFormView','payableFormView',
+     'inventoryView','stockProductFormView','toolFormView','checklistFormView'
+   ].forEach(id=>document.getElementById(id).classList.add('hidden'));
  }
  function showClients(){
  ensureCompanyId(id=>{
@@ -1767,6 +1870,316 @@ function renderMonthlyReport(){
      </body></html>
    `);
    win.document.close();
+ }
+ // ==============================
+ // ESTOQUE, FERRAMENTAS E CHECKLIST
+ // ==============================
+ let inventoryData = { products: [], tools: [], checklists: [] };
+ let currentInventoryTab = 'produtos';
+
+ function showInventory(){
+   ensureCompanyId(id=>{
+     hideViews();
+     document.getElementById('inventoryView').classList.remove('hidden');
+     setNav(4);
+     callServer('getInventoryData',[id],data=>{
+       inventoryData = data || { products: [], tools: [], checklists: [] };
+       switchInventoryTab(currentInventoryTab);
+     });
+   });
+ }
+
+ function switchInventoryTab(tab){
+   currentInventoryTab = tab;
+   ['produtos','ferramentas','checklist'].forEach(t=>{
+     const btnId = t==='produtos'?'invTabProd':t==='ferramentas'?'invTabFerr':'invTabChk';
+     const subId = t==='produtos'?'invSubProdutos':t==='ferramentas'?'invSubFerramentas':'invSubChecklist';
+     document.getElementById(btnId).classList.toggle('active', t===tab);
+     document.getElementById(subId).classList.toggle('hidden', t!==tab);
+   });
+   const addBtn = document.getElementById('inventoryAddBtn');
+   addBtn.textContent = tab==='produtos' ? '+ Produto' : tab==='ferramentas' ? '+ Ferramenta' : '+ Checklist';
+   if(tab==='produtos') renderStockProducts();
+   else if(tab==='ferramentas') renderTools();
+   else populateChecklistSelect();
+ }
+
+ function openCurrentInventoryForm(){
+   if(currentInventoryTab==='ferramentas') newToolItem();
+   else if(currentInventoryTab==='checklist') newChecklist();
+   else newStockProduct();
+ }
+
+ // --- PRODUTOS ---
+ function renderStockProducts(){
+   const q = (document.getElementById('invProdSearch')?.value||'').toLocaleLowerCase('pt-BR');
+   const list = (inventoryData.products||[]).filter(p=>[p.Nome,p.Categoria,p.Observacoes].join(' ').toLocaleLowerCase('pt-BR').includes(q));
+   const box = document.getElementById('invProductsList');
+   if(!list.length){
+     box.innerHTML = '<div class="empty"><div class="big">🧴</div><strong>Nenhum produto cadastrado</strong><p>Cadastre seus insumos para controlar as quantidades.</p></div>';
+     return;
+   }
+   box.innerHTML = list.map(p=>{
+     const qtd = Number(p.Quantidade||0);
+     const min = Number(p.Estoque_Minimo||0);
+     const isLow = qtd <= min;
+     return `
+       <div class="record">
+         <div class="logo">🧴</div>
+         <div class="record-main">
+           <strong>${escapeHtml(p.Nome)} ${isLow?'<span class="pill" style="background:#FDECEC;color:#B42318">Estoque baixo</span>':''}</strong>
+           <small>
+             ${escapeHtml(p.Categoria||'')} · Mínimo: ${min} ${escapeHtml(p.Unidade||'')}
+             ${p.Observacoes ? `<br>${escapeHtml(p.Observacoes)}` : ''}
+             <br><strong class="${isLow?'fin-negative':'fin-positive'}" style="font-size:14px">Atual: ${qtd} ${escapeHtml(p.Unidade||'')}</strong>
+           </small>
+         </div>
+         <div class="record-actions">
+           <div style="display:flex;gap:5px">
+             <button class="secondary" onclick="adjustProductQty('${p.ID_Produto}',-1)">-1</button>
+             <button class="primary" onclick="adjustProductQty('${p.ID_Produto}',1)">+1</button>
+           </div>
+           <button class="secondary" onclick="editStockProduct('${p.ID_Produto}')">Editar</button>
+           <button class="danger" onclick="removeStockProduct('${p.ID_Produto}')">Excluir</button>
+         </div>
+       </div>`;
+   }).join('');
+ }
+
+ function adjustProductQty(id, delta){
+   ensureCompanyId(idEmpresa=>{
+     callServer('adjustStockProductQty',[idEmpresa,id,delta],res=>{
+       const prod = (inventoryData.products||[]).find(p=>p.ID_Produto===id);
+       if(prod) prod.Quantidade = res.Quantidade;
+       renderStockProducts();
+     });
+   });
+ }
+
+ function newStockProduct(){
+   document.getElementById('stockProductForm').reset();
+   document.getElementById('ID_Produto').value='';
+   document.getElementById('prodFormTitle').textContent='Novo produto';
+   document.getElementById('saveProdBtn').textContent='Salvar produto';
+   hideViews();
+   document.getElementById('stockProductFormView').classList.remove('hidden');
+ }
+
+ function editStockProduct(id){
+   const p = (inventoryData.products||[]).find(x=>x.ID_Produto===id);
+   if(!p) return;
+   newStockProduct();
+   document.getElementById('prodFormTitle').textContent='Editar produto';
+   document.getElementById('saveProdBtn').textContent='Salvar alterações';
+   document.getElementById('ID_Produto').value = p.ID_Produto;
+   document.getElementById('Prod_Nome').value = p.Nome||'';
+   document.getElementById('Prod_Categoria').value = p.Categoria||'Produtos químicos';
+   document.getElementById('Prod_Unidade').value = p.Unidade||'Litro(s)';
+   document.getElementById('Prod_Quantidade').value = Number(p.Quantidade||0);
+   document.getElementById('Prod_Minimo').value = Number(p.Estoque_Minimo||0);
+   document.getElementById('Prod_Observacoes').value = p.Observacoes||'';
+ }
+
+ function saveStockProductForm(event){
+   event.preventDefault();
+   ensureCompanyId(idEmpresa=>{
+     const data = {
+       ID_Empresa: idEmpresa,
+       ID_Produto: document.getElementById('ID_Produto').value,
+       Nome: document.getElementById('Prod_Nome').value,
+       Categoria: document.getElementById('Prod_Categoria').value,
+       Unidade: document.getElementById('Prod_Unidade').value,
+       Quantidade: document.getElementById('Prod_Quantidade').value,
+       Estoque_Minimo: document.getElementById('Prod_Minimo').value,
+       Observacoes: document.getElementById('Prod_Observacoes').value
+     };
+     const btn = document.getElementById('saveProdBtn'); btn.disabled = true;
+     callServer('saveStockProduct',[data],()=>{btn.disabled=false;toast('Produto salvo!');showInventory()});
+   });
+ }
+
+ function removeStockProduct(id){
+   openConfirmModal('Excluir produto','Deseja remover este produto do estoque?','Excluir',()=>{
+     ensureCompanyId(idEmpresa=>{
+       callServer('deleteStockProduct',[idEmpresa,id],()=>{toast('Produto removido.');showInventory()});
+     });
+   });
+ }
+
+ // --- FERRAMENTAS ---
+ function renderTools(){
+   const q = (document.getElementById('invToolSearch')?.value||'').toLocaleLowerCase('pt-BR');
+   const list = (inventoryData.tools||[]).filter(t=>[t.Nome,t.Patrimonio,t.Status,t.Observacoes].join(' ').toLocaleLowerCase('pt-BR').includes(q));
+   const box = document.getElementById('invToolsList');
+   if(!list.length){
+     box.innerHTML = '<div class="empty"><div class="big">🔧</div><strong>Nenhuma ferramenta cadastrada</strong><p>Registre suas máquinas e equipamentos.</p></div>';
+     return;
+   }
+   box.innerHTML = list.map(t=>{
+     const pillStyle = t.Status==='Em manutenção' ? 'background:#FDECEC;color:#B42318' : t.Status==='Em uso' ? 'background:#FEF3C7;color:#B45309' : '';
+     return `
+       <div class="record">
+         <div class="logo">🔧</div>
+         <div class="record-main">
+           <strong>${escapeHtml(t.Nome)} <span class="pill" style="${pillStyle}">${escapeHtml(t.Status||'Disponível')}</span></strong>
+           <small>${t.Patrimonio?'Cód.: '+escapeHtml(t.Patrimonio)+' · ':''}${escapeHtml(t.Observacoes||'Sem observações')}</small>
+         </div>
+         <div class="record-actions">
+           <button class="secondary" onclick="editToolItem('${t.ID_Ferramenta}')">Editar</button>
+           <button class="danger" onclick="removeToolItem('${t.ID_Ferramenta}')">Excluir</button>
+         </div>
+       </div>`;
+   }).join('');
+ }
+
+ function newToolItem(){
+   document.getElementById('toolForm').reset();
+   document.getElementById('ID_Ferramenta').value='';
+   document.getElementById('toolFormTitle').textContent='Nova ferramenta / equipamento';
+   document.getElementById('saveToolBtn').textContent='Salvar equipamento';
+   hideViews();
+   document.getElementById('toolFormView').classList.remove('hidden');
+ }
+
+ function editToolItem(id){
+   const t = (inventoryData.tools||[]).find(x=>x.ID_Ferramenta===id);
+   if(!t) return;
+   newToolItem();
+   document.getElementById('toolFormTitle').textContent='Editar equipamento';
+   document.getElementById('saveToolBtn').textContent='Salvar alterações';
+   document.getElementById('ID_Ferramenta').value = t.ID_Ferramenta;
+   document.getElementById('Tool_Nome').value = t.Nome||'';
+   document.getElementById('Tool_Patrimonio').value = t.Patrimonio||'';
+   document.getElementById('Tool_Status').value = t.Status||'Disponível';
+   document.getElementById('Tool_Observacoes').value = t.Observacoes||'';
+ }
+
+ function saveToolForm(event){
+   event.preventDefault();
+   ensureCompanyId(idEmpresa=>{
+     const data = {
+       ID_Empresa: idEmpresa,
+       ID_Ferramenta: document.getElementById('ID_Ferramenta').value,
+       Nome: document.getElementById('Tool_Nome').value,
+       Patrimonio: document.getElementById('Tool_Patrimonio').value,
+       Status: document.getElementById('Tool_Status').value,
+       Observacoes: document.getElementById('Tool_Observacoes').value
+     };
+     const btn = document.getElementById('saveToolBtn'); btn.disabled = true;
+     callServer('saveToolItem',[data],()=>{btn.disabled=false;toast('Equipamento salvo!');showInventory()});
+   });
+ }
+
+ function removeToolItem(id){
+   openConfirmModal('Excluir equipamento','Deseja remover este equipamento do controle?','Excluir',()=>{
+     ensureCompanyId(idEmpresa=>{
+       callServer('deleteToolItem',[idEmpresa,id],()=>{toast('Equipamento removido.');showInventory()});
+     });
+   });
+ }
+
+ // --- CHECKLIST ---
+ function populateChecklistSelect(){
+   const sel = document.getElementById('chkSelect');
+   const list = inventoryData.checklists || [];
+   if(!list.length){
+     sel.innerHTML = '<option value="">Nenhum checklist cadastrado</option>';
+     document.getElementById('chkActionsBar').classList.add('hidden');
+     document.getElementById('chkItemsContainer').innerHTML = '<div class="empty"><div class="big">✅</div><strong>Sem checklists</strong><p>Clique em "+ Checklist" para criar o primeiro.</p></div>';
+     return;
+   }
+   document.getElementById('chkActionsBar').classList.remove('hidden');
+   const prev = sel.value;
+   sel.innerHTML = list.map(c=>`<option value="${escapeAttr(c.ID_Checklist)}">${escapeHtml(c.Nome_Servico)}</option>`).join('');
+   if(list.some(c=>c.ID_Checklist===prev)) sel.value = prev;
+   renderActiveChecklist();
+ }
+
+ function getChecklistStateKey(id){ return 'higienizarte_chk_state_' + id; }
+
+ function renderActiveChecklist(){
+   const id = document.getElementById('chkSelect')?.value || '';
+   const chk = (inventoryData.checklists||[]).find(c=>c.ID_Checklist===id);
+   const box = document.getElementById('chkItemsContainer');
+   if(!chk || !Array.isArray(chk.Itens) || !chk.Itens.length){
+     box.innerHTML = '<div class="hint">Nenhum item neste checklist.</div>';
+     return;
+   }
+   let checkedMap = {};
+   try{ checkedMap = JSON.parse(localStorage.getItem(getChecklistStateKey(id))||'{}'); }catch(e){}
+   const total = chk.Itens.length;
+   const done = chk.Itens.filter((_,i)=>!!checkedMap[i]).length;
+   box.innerHTML = `
+     <div class="hint" style="margin-bottom:10px">Conferidos: <strong>${done} de ${total}</strong></div>
+     <div class="record-list" style="gap:7px">
+       ${chk.Itens.map((item,i)=>`
+         <label class="record" style="align-items:center;cursor:pointer;padding:11px 13px;background:${checkedMap[i]?'#F1FBF6':'#fff'};border-color:${checkedMap[i]?'#BCE8D3':'var(--line)'}">
+           <input type="checkbox" ${checkedMap[i]?'checked':''} onchange="toggleChecklistItem('${escapeAttr(id)}',${i},this.checked)" style="width:19px;height:19px;accent-color:var(--green)">
+           <span style="flex:1;font-weight:700;${checkedMap[i]?'text-decoration:line-through;color:var(--muted)':''}">${escapeHtml(item)}</span>
+         </label>`).join('')}
+     </div>`;
+ }
+
+ function toggleChecklistItem(id, idx, checked){
+   let checkedMap = {};
+   try{ checkedMap = JSON.parse(localStorage.getItem(getChecklistStateKey(id))||'{}'); }catch(e){}
+   checkedMap[idx] = checked;
+   try{ localStorage.setItem(getChecklistStateKey(id), JSON.stringify(checkedMap)); }catch(e){}
+   renderActiveChecklist();
+ }
+
+ function resetActiveChecklist(){
+   const id = document.getElementById('chkSelect')?.value || '';
+   if(!id) return;
+   try{ localStorage.removeItem(getChecklistStateKey(id)); }catch(e){}
+   renderActiveChecklist();
+ }
+
+ function newChecklist(){
+   document.getElementById('checklistForm').reset();
+   document.getElementById('ID_Checklist').value='';
+   document.getElementById('chkFormTitle').textContent='Novo checklist de serviço';
+   document.getElementById('saveChkBtn').textContent='Salvar checklist';
+   hideViews();
+   document.getElementById('checklistFormView').classList.remove('hidden');
+ }
+
+ function editActiveChecklist(){
+   const id = document.getElementById('chkSelect')?.value || '';
+   const chk = (inventoryData.checklists||[]).find(c=>c.ID_Checklist===id);
+   if(!chk) return;
+   newChecklist();
+   document.getElementById('chkFormTitle').textContent='Editar checklist';
+   document.getElementById('saveChkBtn').textContent='Salvar alterações';
+   document.getElementById('ID_Checklist').value = chk.ID_Checklist;
+   document.getElementById('Chk_Nome').value = chk.Nome_Servico||'';
+   document.getElementById('Chk_Itens').value = (chk.Itens||[]).join('\n');
+ }
+
+ function saveChecklistForm(event){
+   event.preventDefault();
+   const itens = document.getElementById('Chk_Itens').value.split('\n').map(x=>x.trim()).filter(Boolean);
+   if(!itens.length){ toast('Adicione pelo menos um item.'); return; }
+   ensureCompanyId(idEmpresa=>{
+     const data = {
+       ID_Empresa: idEmpresa,
+       ID_Checklist: document.getElementById('ID_Checklist').value,
+       Nome_Servico: document.getElementById('Chk_Nome').value,
+       Itens: itens
+     };
+     const btn = document.getElementById('saveChkBtn'); btn.disabled = true;
+     callServer('saveServiceChecklist',[data],()=>{btn.disabled=false;toast('Checklist salvo!');showInventory()});
+   });
+ }
+
+ function removeActiveChecklist(){
+   const id = document.getElementById('chkSelect')?.value || '';
+   if(!id) return;
+   openConfirmModal('Excluir checklist','Deseja excluir este modelo de checklist?','Excluir',()=>{
+     ensureCompanyId(idEmpresa=>{
+       callServer('deleteServiceChecklist',[idEmpresa,id],()=>{toast('Checklist excluído.');showInventory()});
+     });
+   });
  }
  function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function escapeAttr(v){return escapeHtml(v)}
